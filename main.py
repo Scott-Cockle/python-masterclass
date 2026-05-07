@@ -80,6 +80,16 @@ spawn_time = 3000
 last_enemy_spawn_time = 0
 enemies = []
 
+# Powerups
+invincible = pygame.image.load(os.path.join("assets", "images", "rock4.png")).convert_alpha()
+rapid_fire = pygame.image.load(os.path.join("assets", "images", "rock2.png")).convert_alpha()
+extra_life = pygame.image.load(os.path.join("assets", "images", "lifeup.png")).convert_alpha()
+powerup_images = [invincible, rapid_fire, extra_life]
+active_powerups = []
+powerup_speed = 5
+spawn_time_powerup = 10000
+last_powerup_time = 0
+
 # Title Screen
 title_font = pygame.font.Font(os.path.join("assets", "fonts", "LuckiestGuy-Regular.ttf"), 72)
 inst_font = pygame.font.Font(os.path.join("assets", "fonts", "LuckiestGuy-Regular.ttf"), 32)
@@ -158,6 +168,11 @@ while running:
         enemies = [(enemy_image, enemy_rect)
                     for enemy_image, enemy_rect in enemies if enemy_rect.right > 0]
 
+        # Move and remove off screen powerups
+        for powerup_image, powerup_rect in active_powerups:
+            powerup_rect.x -= powerup_speed
+        active_powerups = [(pi, pr) for pi, pr in active_powerups if pr.right > 0]
+
         # Spawn Enemies
         if current_time - last_enemy_spawn_time >= spawn_time:
             enemy_image = random.choice(enemy_images)
@@ -173,6 +188,15 @@ while running:
             enemies.append((enemy_image, enemy_rect))
             last_enemy_spawn_time = current_time
             print(enemies)
+
+        # Spawn Powerups
+        if current_time - last_powerup_time >= spawn_time_powerup:
+            powerup_image = random.choice(powerup_images)
+            powerup_rect = powerup_image.get_rect()
+            powerup_rect.x = WIDTH + powerup_rect.width
+            powerup_rect.y = random.randint(0, HEIGHT - powerup_rect.height)
+            active_powerups.append((powerup_image, powerup_rect))
+            last_powerup_time = current_time
 
         # Update score
         score_text = info_font.render(f"{score}", True, "white")
@@ -223,6 +247,8 @@ while running:
             screen.blit(bullet_image, bullet_rect)
         for enemy_image, enemy_rect in enemies:
             screen.blit(enemy_image, enemy_rect)
+        for powerup_image, powerup_rect in active_powerups:
+            screen.blit(powerup_image, powerup_rect)
         screen.blit(spaceship, spaceship_rect)
         screen.blit(score_text, (80, 40))
         screen.blit(heart_frames[current_frame], heart_rect)
@@ -240,6 +266,18 @@ while running:
                         score += 1
                         enemies.remove((enemy_image, enemy_rect))
                         bullets.remove((bullet_image, bullet_rect))
+
+        # Powerup collision
+        for powerup_image, powerup_rect in active_powerups:
+            if powerup_rect.colliderect(player_rect):
+                if powerup_image == extra_life:
+                    lives += 1
+                elif powerup_image == rapid_fire:
+                    bullet_cooldown = 200
+                elif powerup_image == invincible:
+                    lives += 3
+                active_powerups.remove((powerup_image, powerup_rect))
+                break
     
     else:
         keys = pygame.key.get_pressed()
@@ -247,6 +285,8 @@ while running:
             game_over = False
         screen.fill("black")
         enemies.clear()
+        active_powerups.clear()
+        bullet_cooldown = 400
         spawn_time = 3000
         current_level = 1
         lives = 3
